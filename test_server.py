@@ -1,5 +1,14 @@
+import json
 import pytest
-from server import find_station_logic, emptiest_logic, near_logic, STATIONS
+from server import (
+    find_station_logic,
+    emptiest_logic,
+    fullest_logic,
+    near_logic,
+    all_stations,
+    plan_bike_trip,
+    STATIONS,
+)
 
 TRINITY = (53.3438, -6.2546)
 
@@ -58,3 +67,48 @@ def test_near_outside_dublin():
 def test_near_does_not_change_shared_data():
     near_logic(TRINITY[0], TRINITY[1], 3)
     assert "km_away" not in STATIONS[0]
+
+def test_fullest_sorted():
+    res = fullest_logic(5)
+    assert len(res) == 5
+    for i in range(len(res) - 1):
+        assert res[i]["pct_full"] >= res[i + 1]["pct_full"]
+
+
+def test_fullest_is_opposite_of_emptiest():
+    # the fullest station should never also be the emptiest
+    assert fullest_logic(1)[0]["pct_full"] >= emptiest_logic(1)[0]["pct_full"]
+
+
+def test_fullest_n_boundaries():
+    assert len(fullest_logic(1)) == 1
+    assert len(fullest_logic(20)) == 20
+    with pytest.raises(ValueError):
+        fullest_logic(0)
+    with pytest.raises(ValueError):
+        fullest_logic(21)
+
+
+def test_find_station_limit():
+    default_res = find_station_logic("street")
+    assert len(default_res) == 5
+    more_res = find_station_logic("street", limit=10)
+    assert len(more_res) == 10
+    all_res = find_station_logic("street", limit=len(STATIONS))
+    assert len(all_res) > 10
+    with pytest.raises(ValueError):
+        find_station_logic("street", limit=0)
+    with pytest.raises(ValueError):
+        find_station_logic("street", limit=len(STATIONS) + 1)
+
+
+def test_all_stations_resource():
+    data = json.loads(all_stations())
+    assert len(data) == len(STATIONS)
+    assert data[0]["name"] == STATIONS[0]["name"]
+
+
+def test_plan_bike_trip_prompt():
+    text = plan_bike_trip("Trinity College", "Heuston Station")
+    assert "Trinity College" in text
+    assert "Heuston Station" in text
